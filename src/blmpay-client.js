@@ -5,10 +5,12 @@ export class BlmPayClient {
     if(!apiKey) throw new Error('BLMPAY_API_KEY is required');
     this.apiKey=String(apiKey).trim();
     this.hmacSecret=hmacSecret ? String(hmacSecret).trim() : null;
-    this.apiVersion=String(apiVersion || (this.hmacSecret ? 'v2' : 'v1')).toLowerCase();
+    this.apiVersion=String(apiVersion || 'v2').toLowerCase();
     if(!['v1','v2'].includes(this.apiVersion)) throw new Error('BLMPAY_API_VERSION must be v1 or v2.');
     if(this.apiVersion==='v2' && !this.hmacSecret) throw new Error('BLMPAY_API_SECRET is required for API v2.');
     this.baseUrl=String(baseUrl || `https://pay.blmtec.co.tz/api/${this.apiVersion}`).replace(/\/$/,'');
+    const base=new URL(this.baseUrl);
+    if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash) throw new Error('BLMPAY_API_BASE_URL must be a valid HTTPS API URL.');
     this.integrationOrigin=this.#normalizeIntegrationOrigin(integrationOrigin);
   }
 
@@ -46,7 +48,7 @@ export class BlmPayClient {
     if(body!==undefined) headers['Content-Type']='application/json';
     if(idempotencyKey) headers['Idempotency-Key']=idempotencyKey;
 
-    const res=await fetch(url,{method:httpMethod,headers,body:body===undefined?undefined:rawBody});
+    const res=await fetch(url,{method:httpMethod,headers,body:body===undefined?undefined:rawBody,redirect:'error',signal:AbortSignal.timeout(30000)});
     const text=await res.text(); let data;
     try{data=JSON.parse(text);}catch{throw new Error(`BLMPay returned invalid JSON (${res.status})`);}
     if(!res.ok) throw new Error(`${data?.error_code||'api_error'}: ${data?.message||'BLMPay request failed'} (HTTP ${res.status})`);
